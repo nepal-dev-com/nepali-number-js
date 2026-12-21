@@ -110,14 +110,15 @@ The rest is in [`AGENTS.md`](AGENTS.md) §6 and §7, and in
 - Branch from `main` in your fork, and keep one change to a pull request.
 - Fill in the pull request template. Link the issue and the approved ADR.
 - Write the title as a [Conventional Commit](https://www.conventionalcommits.org): `fix:`, `feat:`,
-  `feat!:`, `docs:`, `test:`, `chore:`. The prefix decides the next version number
+  `feat!:`, `docs:`, `test:`, `chore:`. The prefix says what the change is, and the maintainer
+  picks the next version number from it
   ([versioning](https://docs.nepal-dev.com/nepali-number/maintainer-guide/release/versioning)).
 - GitHub Actions runs the three checks on Node.js 20, 22 and 24, packs and installs the package as
   a smoke test, and scans the code with CodeQL. The checks must pass before a merge.
 - **Dependency updates come from Dependabot**, once a week. Please don't send version bumps by hand.
-- The maintainer merges. After a `fix:`, `feat:` or `perf:` commit reaches `main`, a bot opens a
-  release pull request with the next version and the changelog; the maintainer merges that to
-  publish. Please don't edit `version` in `package.json` or `CHANGELOG.md` yourself.
+- The maintainer merges, and starts each release by hand: the release workflow writes the
+  version and the changelog, with your commit's subject in it, and publishes. Please don't edit
+  `version` in `package.json` or `CHANGELOG.md` yourself.
 
 ## Working with an AI agent
 

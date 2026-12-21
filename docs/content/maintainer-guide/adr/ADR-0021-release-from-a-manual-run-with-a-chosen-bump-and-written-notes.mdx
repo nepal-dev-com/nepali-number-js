@@ -1,0 +1,327 @@
+---
+title: "ADR-0021 — Release from a manual run with a chosen bump and written notes"
+description: "The owner starts each nepali-number release by hand, picks major, minor or patch, and pastes the release notes; coverage is uploaded from main only, and release-please is removed."
+---
+
+- **Status:** Approved
+- **Date:** 2026-12-04
+- **Deciders:** [@puncoz](https://github.com/puncoz)
+- **Approved by:** [@puncoz](https://github.com/puncoz)
+- **Approved on:** 2026-12-04
+- **Supersedes:** [ADR-0020](./ADR-0020-release-with-release-please-and-npm-trusted-publishing.mdx) in
+  part: its decisions 1, 2, 3, 7, 8 and 10, and the Codecov rule of its decision 4. Its decisions 5,
+  6 and 9 stand, and so do npm trusted publishing and the `npm` environment.
+- **Superseded by:** —
+- **Semver impact:** none for the code: nothing in `dist/` changes. The first run of this workflow
+  publishes **2.0.0**, which moves npm's `latest` from 1.0.3 to a breaking major.
+- **Design documents:** [`../release/releasing.mdx`](../release/releasing.mdx),
+  [`../release/versioning.mdx`](../release/versioning.mdx),
+  [`../release/index.mdx`](../release/index.mdx),
+  [`../security/threat-model.mdx`](../security/threat-model.mdx),
+  [`../security/secrets.mdx`](../security/secrets.mdx),
+  [`../security/checklist.mdx`](../security/checklist.mdx), `AGENTS.md`, `CONTRIBUTING.md`,
+  `docs/agent-skills/nepali-number-stack-and-map/SKILL.md`,
+  `docs/agent-skills/nepali-number-security-check/SKILL.md`
+
+## Context
+
+ADR-0020's workflow is on `main` and works as designed. Checked on 2026-12-04:
+
+- The push of `5f35096` to `main` ran `release.yml`. release-please opened pull request #57,
+  *chore(main): release 2.0.0*; the `publish` job was skipped, as designed. Nothing is published:
+  npm's `latest` is **1.0.3** and the repository has no GitHub release. The tags are `v1.0.2` and
+  `v1.0.3`.
+- #57 writes `CHANGELOG.md` and the manifest, and reformats `package.json` (+19 −1 lines) without
+  changing its version.
+- `ci.yml` uploads coverage to Codecov on pull requests from this repository as well as on a push
+  to `main`. Every Dependabot pull request fails at that step (#52, #53, #54, #58), because
+  `CODECOV_TOKEN` is not among the Dependabot secrets. Type-check, tests and build pass on them.
+- `main` is not a protected branch and the repository has no rulesets.
+- The owner's fork runs the workflows too: its `main` ran CI, CodeQL and the old release workflow.
+
+The owner wants a different release, decided on 2026-12-04:
+
+1. The owner starts the release and **chooses** major, minor or patch. Commit prefixes no longer
+   decide the version.
+2. The owner **writes the release notes** and pastes them into the run form. To write them, the
+   owner first needs the list of commits the release holds.
+3. The changelog is cut from tag to tag, **cumulative by level**, with the changes since the
+   previous tag listed as well.
+4. Release, publish and coverage upload happen only from `main` of `nepal-dev-com/nepali-number-js`.
+   A pull request runs type-check, tests and build, and uploads no coverage.
+5. 2.0.0 waits for this workflow. #57 is not merged.
+
+What the tools' documentation says, read on 2026-12-04:
+
+- **`workflow_dispatch` inputs** are `boolean`, `choice`, `number`, `environment` or `string`; at
+  most 25 inputs and 65,535 characters in all. There is no multi-line type. The documentation does
+  not say whether the form's `string` field keeps line breaks.
+- **npm trusted publishing** matches the organisation, the repository, the workflow file name and
+  the environment. It does not restrict the event, and names `workflow_dispatch` as a way to
+  publish by hand.
+
+## Decision
+
+### 1. How a release happens
+
+1. Pull requests pass CI and the owner merges them to `main`.
+2. The owner runs **Release** from the Actions tab on `main`, with the bump chosen and
+   `preview` left on. The run's summary shows the next version and the commits it holds. Nothing
+   is written.
+3. The owner writes the notes from that list and runs **Release** again with the same bump, the
+   notes pasted, and `preview` off.
+4. The run checks the code, commits the version and the changelog to `main`, tags `vX.Y.Z`,
+   creates the GitHub release, and publishes to npm.
+
+The diagram on the [releasing](../release/releasing.mdx) page is redrawn with the implementation.
+
+### 2. `release.yml`
+
+```yaml
+name: Release
+on:
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: Which part of the version goes up
+        type: choice
+        options: [patch, minor, major]
+        required: true
+      notes:
+        description: Release notes (Markdown). Shown above the commit list
+        type: string
+        required: false
+      preview:
+        description: Only list the version and the commits; release nothing
+        type: boolean
+        default: true
+permissions:
+  contents: read
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  plan:      # always. contents: read
+  tag:       # only when preview is off. contents: write
+  publish:   # after tag. contents: read, id-token: write, environment npm
+```
+
+Every job starts with
+`if: github.repository == 'nepal-dev-com/nepali-number-js' && github.ref == 'refs/heads/main'`,
+so a run on a fork or from another branch does nothing.
+
+| Job | Permissions | Does |
+|---|---|---|
+| `plan` | `contents: read` | Checks out `main` with its tags · works out the next version and the ranges (decisions 3 and 4) · `bun install --frozen-lockfile`, type-check, test, build · writes the version, the ranges, the commit list and the notes as they will appear to the run summary · hands the version, the commit SHA and the changelog section to the next job |
+| `tag` | `contents: write` | Checks out the SHA `plan` checked · sets `version` in `package.json` · puts the new section at the top of `CHANGELOG.md` · commits `chore(release): X.Y.Z` as `github-actions[bot]` · tags `vX.Y.Z` · pushes the commit and the tag together · creates the GitHub release from the section |
+| `publish` | `contents: read`, `id-token: write`, environment `npm` | As today: checks out the tag · Node 24 · Bun · fails if npm is older than 11.5.1 · install, type-check, test, build · `npm pack --dry-run` · `npm publish --access public` |
+
+- **`tag` installs nothing and runs no project code.** It uses `git`, the shell, `node` and the
+  `gh` command only, so no dev dependency ever runs beside the token that can write to `main`.
+- **The checks run before anything is written.** A red check in `plan` leaves no commit, no tag
+  and no GitHub release.
+- **The push fails if `main` moved** after `plan` read it. The owner runs the release again.
+- Inputs reach the scripts through `env:` only, never inside a `run:` line. `bump` is checked
+  against the three values again in the script. `notes` is written to a file and never evaluated.
+- The `publish` job stays in this file, in the `npm` environment, so npm's trusted publisher is
+  unchanged.
+- No action is added. `googleapis/release-please-action` is removed.
+
+### 3. The next version
+
+The base is the highest `vX.Y.Z` tag that `main` contains. The bump is applied to it:
+
+| Base | `patch` | `minor` | `major` |
+|---|---|---|---|
+| `v1.0.3` (today) | 1.0.4 | 1.1.0 | **2.0.0** |
+| `v2.1.2` | 2.1.3 | 2.2.0 | 3.0.0 |
+
+`package.json` is then set to that number. Today it already says `2.0.0`, so the first run, with
+`major`, changes only `CHANGELOG.md`. A run whose tag already exists fails in `plan`.
+
+### 4. The changelog ranges
+
+| Bump | Cumulative range starts at | Example: releasing after `v2.1.0`, `v2.1.1`, `v2.1.2` |
+|---|---|---|
+| `patch` | The previous tag | 2.1.3 lists `v2.1.2..` |
+| `minor` | The last `vX.Y.0` tag | 2.2.0 lists `v2.1.0..`, then *Since v2.1.2* |
+| `major` | The last `vX.0.0` tag | 3.0.0 lists `v2.0.0..`, then *Since v2.1.2* |
+
+When the tag a cumulative range should start at does not exist, the range starts at the previous
+tag. That is the case for 2.0.0: there is no `v1.0.0` tag, so it lists `v1.0.3..`.
+
+A section of `CHANGELOG.md`, which is also the GitHub release's text:
+
+```markdown
+## [2.2.0](https://github.com/nepal-dev-com/nepali-number-js/compare/v2.1.0...v2.2.0) (2027-01-15)
+
+<the notes the owner pasted>
+
+### Changes since v2.1.0
+
+- feat: add a weights table (a1b2c3d)
+- fix: round half up in formatPercent (d4e5f6a)
+
+### Changes since v2.1.2
+
+- feat: add a weights table (a1b2c3d)
+```
+
+- Each line is one commit's subject and short SHA, newest first. Merge commits and earlier
+  `chore(release):` commits are left out. No other commit is filtered or grouped.
+- The second list appears only when its range differs from the first.
+- The version, date and SHAs above are invented for the example.
+
+### 5. Who edits the version
+
+The `tag` job, and nothing else. Agents and people still never edit `version` or `CHANGELOG.md`,
+never tag, and never run `npm publish` (`AGENTS.md` §3). `release-please-config.json` and
+`.release-please-manifest.json` are deleted.
+
+Commit messages stay Conventional Commits. They no longer decide the version: the owner picks the
+bump from the table in [versioning](../release/versioning.mdx), reading the preview's commit list.
+
+### 6. `ci.yml`
+
+- Runs on a pull request to `main` and on a push to `main`.
+- **The Codecov step runs only on a push to `main` of `nepal-dev-com/nepali-number-js`.** A pull
+  request uploads nothing, from this repository, from a fork or from Dependabot.
+- `bun test` still prints coverage in every run (`bunfig.toml`); only the upload is limited.
+- `CODECOV_TOKEN` is no longer needed as a Dependabot secret.
+- Everything else in `ci.yml` stays: Node 20, 22 and 24, `test-package`, the pinned actions.
+
+`codeql.yml` is unchanged: pull requests to `main`, pushes to `main`, and weekly.
+
+### 7. What the owner does once
+
+| Where | What |
+|---|---|
+| GitHub | Close pull request #57 without merging and delete its branch `release-please--branches--main--components--nepali-number` |
+| GitHub → Settings → Secrets and variables → Dependabot | Remove `CODECOV_TOKEN`, if it was added |
+| GitHub → Settings → Actions → General | *Allow GitHub Actions to create and approve pull requests* may be turned off again |
+| npmjs.com → `nepali-number` → Settings → Trusted publisher | Unchanged: `nepal-dev-com`, `nepali-number-js`, `release.yml`, environment `npm` |
+
+### 8. What stays manual
+
+- Starting the release, choosing the bump and writing the notes.
+- The [release security checklist](../security/checklist.mdx), before the run with `preview` off.
+- The documentation's part of a release
+  ([releasing](../release/releasing.mdx#the-documentations-part-of-a-release)).
+
+## Options considered
+
+| Option | Pros | Cons | Verdict |
+|---|---|---|---|
+| **Trigger** A — manual run with a chosen bump | The owner decides the version and the moment; no pull request to merge; one fewer action | The version is no longer derived from the commits; the workflow pushes to `main` | **Chosen** |
+| B — keep release-please (ADR-0020) | Version and changelog reviewed in a pull request before they ship | The owner cannot choose the bump or write the notes without commit footers | Rejected |
+| C — release-please, started by hand with its `release-as` input | Keeps the pull request | The owner types a full version, not a level; notes are still generated | Rejected |
+| **Notes** A — pasted into the run form, after a preview run | One place; the preview lists the commits and shows the notes as they will appear | Two runs; the form's field may not keep line breaks (unverified) | **Chosen** |
+| B — the workflow makes a draft GitHub release, the owner edits it and publishes | A real Markdown editor | The version commit is on `main` before the notes exist; the `npm` environment must also allow tags; `CHANGELOG.md` and the release text differ | Rejected |
+| **Ranges** A — cumulative by level, plus the changes since the previous tag | A minor or major section holds its whole line; the latest changes are still visible | Entries appear in more than one section of `CHANGELOG.md` | **Chosen** |
+| B — always since the previous tag | No entry twice | A major's section does not show what the line added | Rejected |
+| **Write job** A — a `tag` job that installs nothing | No dev dependency runs with a token that can write to `main` | Three jobs, and the checks run in `plan` and again in `publish` | **Chosen** |
+| B — one job checks, commits and tags | Shorter | Test and build code run beside a write token | Rejected |
+| **Coverage** A — upload on a push to `main` only | Dependabot and fork pull requests pass; one secret store fewer | Codecov shows no coverage change on a pull request | **Chosen** |
+| B — keep uploading on pull requests | Coverage diff on each pull request | Dependabot pull requests fail without a second copy of the token | Rejected |
+| **2.0.0** A — first run of this workflow | One release process from the start | The first run of an untested workflow is a breaking major | **Chosen** by the owner |
+| B — merge #57, then change the workflow | 2.0.0 ships with a workflow already on `main` | Two processes; the notes are generated | Rejected |
+
+## Consequences
+
+**Positive**
+
+- The owner chooses each version and writes its notes.
+- A failed check leaves nothing behind: no commit, no tag, no GitHub release.
+- One action fewer, two configuration files fewer, and no setting that lets Actions open pull
+  requests.
+- Dependabot pull requests stop failing for a missing token.
+
+**Negative / accepted trade-offs**
+
+- A wrong bump is the owner's to catch. Nothing compares it with the commits.
+- A workflow pushes a commit to `main`. It works while `main` is unprotected; protecting `main`
+  later needs a rule that lets this workflow through, decided then.
+- The release commit starts no CI run and no coverage upload, because it is pushed with
+  `GITHUB_TOKEN`. It changes only `package.json`'s version and `CHANGELOG.md`.
+- If `publish` fails after `tag`, the tag and the GitHub release exist and npm has no such
+  version. When the cause is outside the code, such as the trusted publisher's settings, the
+  owner re-runs the failed job. Otherwise the fix is a new commit and the next release.
+- Minor and major sections repeat entries of earlier sections.
+- None of this can be run locally. The workflow is checked by a test for its shape, the scripts
+  that compute the version and the ranges are tested on fixtures, and the first `preview` run is
+  the first real one.
+
+**For consumers**
+
+- The first release run publishes 2.0.0 as `latest`. `npm install nepali-number` then installs a
+  breaking major; the [migration guide](../../user-guide/dev/guides/migration-v1-to-v2.mdx) covers
+  it.
+
+## Package invariants
+
+None is touched. No dependency is added. No lifecycle script is added to `package.json`. `files`
+stays `["dist"]`; `CHANGELOG.md` is not published.
+
+## Security considerations
+
+- **Who can release.** Anyone with write access to the repository can start the workflow. The
+  `npm` environment can require the owner's approval before `publish`; that stays the owner's
+  choice (ADR-0020 decision 9).
+- **Publishing identity** is unchanged: npm accepts a publish only from `release.yml` in
+  `nepal-dev-com/nepali-number-js`, in the `npm` environment. The repository check on every job
+  keeps a fork from running it.
+- **Permissions.** `contents: write` on `tag` only; `id-token: write` on `publish` only;
+  `contents: read` everywhere else. `pull-requests: write` and `issues: write` are gone.
+  `pull_request_target` is not used.
+- **A token that can write to `main`** exists in the `tag` job. That job checks out with
+  credentials, the one checkout that does, and runs no code from the repository or its
+  dependencies.
+- **Script injection.** The `notes` field is free text. It is passed through `env:`, written to a
+  file and used as data. `bump` is a fixed choice, checked again.
+- **Fewer third parties.** release-please-action held a token that could write to the repository;
+  it is removed, and nothing replaces it.
+- **Secrets.** `CODECOV_TOKEN` is read only on a push to `main`, and exists in one store.
+- **Residual risk.** A compromised dev dependency still runs in `plan` and `publish` and could
+  alter `dist/` before the publish step. The controls are the frozen lockfile, Dependabot's 7-day
+  cooldown and the owner's review of lockfile changes (ADR-0019).
+
+## Implementation notes
+
+- [ ] Confirm on the runner image's documentation that `gh` is installed on `ubuntu-24.04`, and
+      read how the form's `string` field treats line breaks; report both before building.
+- [ ] `.github/workflows/release.yml` as decided: `plan`, `tag`, `publish`.
+- [ ] The version and range logic as a script the workflow runs, outside `src/` and outside the
+      published files, with tests on fixtures: each bump from `v1.0.3` and from `v2.1.2`, no
+      `vX.0.0` tag, no tags at all, a tag that already exists, an invalid bump.
+- [ ] `.github/workflows/ci.yml`: pull requests to `main`; the Codecov step only on a push to
+      `main` of this repository.
+- [ ] Delete `release-please-config.json` and `.release-please-manifest.json`.
+- [ ] `src/workflows.test.ts`: `release.yml` starts only by `workflow_dispatch`; every job has the
+      repository and branch check; only `tag` has `contents: write`; only `publish` has
+      `id-token: write`; `tag` has no install, test or build step; no input appears inside a
+      `run:` line; the Codecov step is limited to pushes to `main`; the release-please files are
+      gone. Failure cases run on fixtures.
+- [ ] `src/community-files.test.ts` no longer requires the release-please files.
+- [ ] `npm pack --dry-run` lists only `dist/`, `package.json`, `README.md`, `LICENSE`.
+- [ ] `bun run type-check`, `bun run test` and `bun run build` pass.
+- [ ] Mark ADR-0020 *Approved, superseded in part by 0021*, in its file and in the index.
+- [ ] Hand the owner the steps of decision 7.
+
+## Docs to update on implementation
+
+- [ ] [`../release/releasing.mdx`](../release/releasing.mdx): the flow, the three jobs, the inputs,
+      the ranges, the release files, the settings table, the checklist; its diagram and the
+      Archify view.
+- [ ] [`../release/versioning.mdx`](../release/versioning.mdx): the owner picks the bump; prefixes
+      describe a commit and no longer decide the version.
+- [ ] [`../release/index.mdx`](../release/index.mdx): who bumps the version.
+- [ ] [`../security/threat-model.mdx`](../security/threat-model.mdx): the write token of `tag`, the
+      free-text input, the removed action.
+- [ ] [`../security/secrets.mdx`](../security/secrets.mdx): the tokens of `release.yml`;
+      `CODECOV_TOKEN` in one store.
+- [ ] [`../security/checklist.mdx`](../security/checklist.mdx): the CI and release items.
+- [ ] `AGENTS.md` §3, §5 and §10; `CONTRIBUTING.md`; `nepali-number-stack-and-map`;
+      `nepali-number-security-check`.
+- [ ] [`./index.mdx`](./index.mdx): this ADR's row and status.
+- [ ] Proposed commit message: `ci: release from a manual run with a chosen bump and written notes`

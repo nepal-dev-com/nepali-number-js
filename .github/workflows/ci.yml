@@ -1,4 +1,4 @@
-# Type-check, test and build on every pull request and on main (ADR-0020 decision 4).
+# Type-check, test and build on every pull request to main and on main (ADR-0021 decision 6).
 # release.yml does not wait for this workflow: its publish job runs the same checks on the tag.
 name: CI
 
@@ -6,6 +6,7 @@ on:
   push:
     branches: [main]
   pull_request:
+    branches: [main]
 
 permissions:
   contents: read
@@ -48,11 +49,12 @@ jobs:
       - name: Tests
         run: bun run test
 
-      # A pull request from a fork has no token, so it skips the upload instead of failing.
+      # Coverage is uploaded from main of this repository only: a pull request and a fork upload nothing.
       - name: Upload coverage to Codecov
         if: >-
           matrix.node-version == 24 &&
-          (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository)
+          github.event_name == 'push' &&
+          github.repository == 'nepal-dev-com/nepali-number-js'
         uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
         with:
           token: ${{ secrets.CODECOV_TOKEN }}

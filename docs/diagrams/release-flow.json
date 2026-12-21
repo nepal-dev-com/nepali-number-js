@@ -1,0 +1,151 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "Release flow",
+    "subtitle": "From a pull request through a manual release run to npm",
+    "quality_profile": "showcase",
+    "output": "release-flow.html"
+  },
+  "lanes": [
+    {
+      "id": "owner",
+      "label": "Owner"
+    },
+    {
+      "id": "checks",
+      "label": "CI"
+    },
+    {
+      "id": "release",
+      "label": "Release"
+    }
+  ],
+  "mainPath": [
+    "pr",
+    "main",
+    "preview",
+    "plan",
+    "tag",
+    "pub",
+    "npm"
+  ],
+  "nodes": [
+    {
+      "id": "pr",
+      "lane": "owner",
+      "col": 0,
+      "type": "external",
+      "label": "Pull request",
+      "sublabel": "Conventional Commit"
+    },
+    {
+      "id": "main",
+      "lane": "owner",
+      "col": 1,
+      "type": "frontend",
+      "label": "main",
+      "sublabel": ""
+    },
+    {
+      "id": "ci",
+      "lane": "checks",
+      "col": 1,
+      "type": "backend",
+      "label": "CI workflow",
+      "sublabel": "type-check · test · build, Node 20 / 22 / 24"
+    },
+    {
+      "id": "preview",
+      "lane": "release",
+      "col": 1,
+      "type": "cloud",
+      "label": "plan job, preview",
+      "sublabel": "next version · commit list"
+    },
+    {
+      "id": "plan",
+      "lane": "release",
+      "col": 2,
+      "type": "backend",
+      "label": "plan job",
+      "sublabel": "type-check · test · build"
+    },
+    {
+      "id": "tag",
+      "lane": "release",
+      "col": 3,
+      "type": "cloud",
+      "label": "tag job",
+      "sublabel": "release commit · tag · GitHub release"
+    },
+    {
+      "id": "pub",
+      "lane": "release",
+      "col": 4,
+      "type": "backend",
+      "label": "publish job",
+      "sublabel": "type-check · test · build"
+    },
+    {
+      "id": "npm",
+      "lane": "release",
+      "col": 5,
+      "type": "external",
+      "label": "npm",
+      "sublabel": ""
+    }
+  ],
+  "edges": [
+    {
+      "id": "runs",
+      "from": "pr",
+      "to": "ci",
+      "label": "runs",
+      "variant": "default",
+      "role": "branch"
+    },
+    {
+      "id": "merge",
+      "from": "pr",
+      "to": "main",
+      "label": "owner merges",
+      "variant": "emphasis"
+    },
+    {
+      "id": "preview-run",
+      "from": "main",
+      "to": "preview",
+      "label": "owner runs Release, preview on",
+      "variant": "emphasis"
+    },
+    {
+      "id": "release-run",
+      "from": "preview",
+      "to": "plan",
+      "label": "owner writes the notes, runs again",
+      "variant": "emphasis"
+    },
+    {
+      "id": "write",
+      "from": "plan",
+      "to": "tag",
+      "label": "checks pass",
+      "variant": "emphasis"
+    },
+    {
+      "id": "build",
+      "from": "tag",
+      "to": "pub",
+      "label": "",
+      "variant": "emphasis"
+    },
+    {
+      "id": "publish",
+      "from": "pub",
+      "to": "npm",
+      "label": "trusted publishing, provenance",
+      "variant": "emphasis"
+    }
+  ]
+}

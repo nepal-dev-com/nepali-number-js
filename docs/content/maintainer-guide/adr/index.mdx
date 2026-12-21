@@ -1,0 +1,54 @@
+---
+title: "Architecture Decision Records"
+description: "Every decision about how nepali-number is built, documented and released, with its status, from the first ADR to the latest."
+---
+
+Every feature and functional change starts here
+([ADR-0001](./ADR-0001-adr-driven-development-workflow.mdx)). Template:
+[`docs/_templates/adr.md`](https://github.com/nepal-dev-com/nepali-number-js/blob/main/docs/_templates/adr.md) in the repository.
+
+**Next free number: 0022**
+
+## Conventions
+
+- File name: `ADR-NNNN-kebab-title.mdx`, in this folder, numbered from the *next free number* above. Add the
+  index row and bump the number **in the same change** that creates the file, so ADRs in flight
+  cannot collide.
+- Title: `ADR-NNNN — ` and a short imperative statement of the decision ("Re-export the
+  option types"), with a `description` saying what was decided.
+- Status: `Proposed` → `Approved` (by the owner, with name and date) → optionally
+  `Superseded by ADR-NNNN`. A rejected proposal is marked `Rejected` and kept.
+- People are GitHub usernames written as profile links:
+  `[@puncoz](https://github.com/puncoz)`.
+- An approved ADR's **Decision** is never edited. Supersede it with a new ADR and cross-link
+  both.
+- Every ADR states its **semver impact**, and one that changes the public API ships its
+  API reference change in `user-guide/dev/api/` with it ([ADR-0008](./ADR-0008-public-api-changes-ship-their-reference.mdx)).
+- The **Security considerations** section is mandatory
+  ([ADR-0005](./ADR-0005-security-as-a-standing-practice.mdx)).
+
+## Index
+
+| ADR | Title | Status | Date |
+|---|---|---|---|
+| [0001](./ADR-0001-adr-driven-development-workflow.mdx) | Every change starts with an approved ADR | Approved | 2026-10-30 |
+| [0002](./ADR-0002-living-design-documentation.mdx) | Documentation is a living snapshot; decisions are immutable | Approved, superseded in part by 0010 | 2026-10-30 |
+| [0003](./ADR-0003-code-comment-policy.mdx) | Comments explain why; every export has TSDoc; every branch takes a block | Approved | 2026-10-30 |
+| [0004](./ADR-0004-ask-never-guess.mdx) | Resolve ambiguity by asking, never by guessing | Approved | 2026-10-30 |
+| [0005](./ADR-0005-security-as-a-standing-practice.mdx) | Supply-chain security is a standing practice | Approved | 2026-10-30 |
+| [0006](./ADR-0006-agent-skills-are-advisory.mdx) | Agent skills are advisory; this repository's documentation is binding | Approved, superseded in part by 0011 | 2026-10-30 |
+| [0007](./ADR-0007-tests-are-part-of-every-change.mdx) | Tests are part of every change, run with `bun test` | Approved | 2026-10-30 |
+| [0008](./ADR-0008-public-api-changes-ship-their-reference.mdx) | A public API change ships its reference and a semver decision | Approved | 2026-10-30 |
+| [0009](./ADR-0009-package-invariants.mdx) | Hold the package invariants: zero dependencies, environment-agnostic, pure, non-throwing | Approved | 2026-10-30 |
+| [0010](./ADR-0010-documentation-lives-in-nepal-dev-verse.mdx) | Documentation lives in Nepal Dev Verse, in a Use track and a Maintain track | Approved | 2026-11-14 |
+| [0011](./ADR-0011-agents-md-keeps-the-standing-rules-and-in-house-skills-hold-the-rest.mdx) | `AGENTS.md` keeps the standing rules, and in-house skills hold the rest | Approved | 2026-11-14 |
+| [0012](./ADR-0012-read-every-number-once-exactly.mdx) | Read every number once, exactly: decimal-string core, `bigint` input, one invalid-input rule | Approved | 2026-11-14 |
+| [0013](./ADR-0013-fix-and-extend-formatting-and-utils.mdx) | Fix and extend formatting and utils | Approved | 2026-11-14 |
+| [0014](./ADR-0014-words-decimals-big-numbers-ordinals-and-parsing.mdx) | Words: decimals, exact big numbers, English ordinals, digit ordinals, words to number | Approved | 2026-11-14 |
+| [0015](./ADR-0015-currency-sign-cheque-wording-english-words-and-parsing.mdx) | Currency: sign, cheque wording, English words, parsing | Approved | 2026-11-14 |
+| [0016](./ADR-0016-add-a-fractions-domain.mdx) | Add a fractions domain: Nepali fraction words and multipliers | Approved | 2026-11-14 |
+| [0017](./ADR-0017-add-a-units-domain.mdx) | Add a units domain: traditional land and weight units | Approved | 2026-11-14 |
+| [0018](./ADR-0018-add-a-text-domain.mdx) | Add a text domain: numbers inside prose, comparing and sorting | Approved | 2026-11-14 |
+| [0019](./ADR-0019-add-github-community-files-dependabot-and-codeql.mdx) | Add GitHub community files, Dependabot and CodeQL | Approved | 2026-11-15 |
+| [0020](./ADR-0020-release-with-release-please-and-npm-trusted-publishing.mdx) | Release with release-please and npm trusted publishing | Approved, superseded in part by 0021 | 2026-11-15 |
+| [0021](./ADR-0021-release-from-a-manual-run-with-a-chosen-bump-and-written-notes.mdx) | Release from a manual run with a chosen bump and written notes | Approved | 2026-12-04 |
