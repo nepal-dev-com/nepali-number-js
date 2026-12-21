@@ -1,11 +1,23 @@
-# release-please proposes each version in a pull request; merging it publishes (ADR-0020).
-# The publish job stays in this file: npm's trusted publisher is registered for release.yml,
-# and what release-please creates with GITHUB_TOKEN starts no other workflow.
+# The owner starts each release by hand, picks the bump and pastes the notes (ADR-0021).
+# The publish job stays in this file: npm's trusted publisher is registered for release.yml.
 name: Release
 
 on:
-  push:
-    branches: [main]
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: Which part of the version goes up
+        type: choice
+        options: [patch, minor, major]
+        required: true
+      notes:
+        description: Release notes (Markdown). Shown above the commit list
+        type: string
+        required: false
+      preview:
+        description: Only list the version and the commits; release nothing
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -16,27 +28,124 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  release-please:
-    name: Propose or create the release
+  plan:
+    name: Plan and check the release
+    # Only main of this repository releases: a fork or another branch does nothing.
+    if: github.repository == 'nepal-dev-com/nepali-number-js' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.plan.outputs.version }}
+      tag: ${{ steps.plan.outputs.tag }}
+      sha: ${{ steps.plan.outputs.sha }}
+      section_b64: ${{ steps.plan.outputs.section_b64 }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The version and the changelog ranges are read from the tags.
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
+
+      # Inputs reach the script through the environment, never inside a run line.
+      - name: Plan the version and the changelog
+        id: plan
+        env:
+          BUMP: ${{ inputs.bump }}
+          NOTES: ${{ inputs.notes }}
+          PREVIEW: ${{ inputs.preview }}
+        run: >-
+          bun -e 'import { runReleasePlan } from "./.github/scripts/release-plan.ts";
+          process.exit(runReleasePlan(process.env, process.cwd(), new Date()))'
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Type check
+        run: bun run type-check
+
+      - name: Tests
+        run: bun run test
+
+      - name: Build
+        run: bun run build
+
+  tag:
+    name: Commit, tag and create the release
+    needs: plan
+    if: github.repository == 'nepal-dev-com/nepali-number-js' && github.ref == 'refs/heads/main' && !inputs.preview
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
-      # Push the tag and create the GitHub release.
+      # Push the release commit and the tag, and create the GitHub release.
       contents: write
-      # Open and update the release pull request, and label it.
-      pull-requests: write
-      issues: write
-    outputs:
-      release_created: ${{ steps.release.outputs.release_created }}
-      tag_name: ${{ steps.release.outputs.tag_name }}
+    # This job installs nothing and runs no project code: no dependency runs beside its token.
     steps:
-      - id: release
-        uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.plan.outputs.sha }}
+          # The one checkout that keeps its credentials: this job pushes.
+          persist-credentials: true
+
+      - name: Write the version and the changelog
+        env:
+          VERSION: ${{ needs.plan.outputs.version }}
+          SECTION_B64: ${{ needs.plan.outputs.section_b64 }}
+        run: |
+          node -e '
+            const fs = require("node:fs");
+            const version = process.env.VERSION ?? "";
+            const section = Buffer.from(process.env.SECTION_B64 ?? "", "base64").toString("utf8");
+            if (!/^\d+\.\d+\.\d+$/.test(version) || section === "") {
+              console.error("The plan handed over no version or no changelog section.");
+              process.exit(1);
+            }
+            const manifest = fs.readFileSync("package.json", "utf8");
+            const versionLine = /^(\s*"version":\s*")[^"]*(")/m;
+            if (!versionLine.test(manifest)) {
+              console.error("package.json holds no version line.");
+              process.exit(1);
+            }
+            fs.writeFileSync("package.json", manifest.replace(versionLine, (_, before, after) => before + version + after));
+            const title = "# Changelog\n\n";
+            const changelog = fs.existsSync("CHANGELOG.md") ? fs.readFileSync("CHANGELOG.md", "utf8") : title;
+            const earlier = changelog.startsWith(title) ? changelog.slice(title.length) : changelog;
+            fs.writeFileSync("CHANGELOG.md", title + section + (earlier === "" ? "" : "\n" + earlier));
+            fs.writeFileSync(process.env.RUNNER_TEMP + "/release-notes.md", section);
+          '
+
+      # The push is refused when main moved after the plan read it; the owner runs the release again.
+      - name: Commit, tag and push
+        env:
+          VERSION: ${{ needs.plan.outputs.version }}
+          TAG: ${{ needs.plan.outputs.tag }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package.json CHANGELOG.md
+          git commit -m "chore(release): $VERSION"
+          git tag "$TAG"
+          git push --atomic origin "HEAD:refs/heads/main" "refs/tags/$TAG"
+
+      - name: Create the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.plan.outputs.tag }}
+        run: gh release create "$TAG" --title "$TAG" --notes-file "$RUNNER_TEMP/release-notes.md" --verify-tag
 
   publish:
     name: Publish to npm
-    needs: release-please
-    if: needs.release-please.outputs.release_created == 'true'
+    needs: [plan, tag]
+    if: github.repository == 'nepal-dev-com/nepali-number-js' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     # npm accepts the publish only from this workflow inside this environment.
@@ -48,7 +157,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ needs.release-please.outputs.tag_name }}
+          ref: ${{ needs.plan.outputs.tag }}
           persist-credentials: false
 
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
