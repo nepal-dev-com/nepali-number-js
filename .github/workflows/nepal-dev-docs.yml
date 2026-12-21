@@ -1,0 +1,46 @@
+# Nepal Dev Verse docs (docs.nepal-dev.com, ADR-0050): this repository's docs/ are checked on every
+# pull request and proposed to the site when they reach the default branch.
+# Written by `bun run project:init`; run it again to refresh this file.
+name: Nepal Dev Verse docs
+
+on:
+  pull_request:
+    paths: ['docs/**', '.github/workflows/nepal-dev-docs.yml']
+  push:
+    branches: [main]
+    paths: ['docs/**', '.github/workflows/nepal-dev-docs.yml']
+
+# Read-only: the sync writes to another repository, with its own credential.
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # No secret here, so it runs on a contributor's pull request from a fork.
+  check:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: nepal-dev-com/docs.nepal-dev.com/.github/actions/project-docs-check@55544f78764e947eab6b152f15396fc38b1e9f8b
+
+  sync:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    # An environment limited to the default branch, so no other branch can read the key.
+    environment: nepal-dev-docs
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: nepal-dev-com/docs.nepal-dev.com/.github/actions/project-docs-sync@55544f78764e947eab6b152f15396fc38b1e9f8b
+        with:
+          app-id: ${{ secrets.NEPAL_DEV_DOCS_APP_ID }}
+          app-key: ${{ secrets.NEPAL_DEV_DOCS_APP_KEY }}

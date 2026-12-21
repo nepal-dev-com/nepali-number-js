@@ -1,0 +1,56 @@
+---
+title: "Release security checklist"
+description: "The audit that runs before each nepali-number release: package contents, source, dependencies, CI and account hygiene."
+---
+
+- **Status:** Current
+- **Last updated:** 2026-12-04
+- **Related ADRs:** [ADR-0005](../adr/ADR-0005-security-as-a-standing-practice.mdx), [ADR-0021](../adr/ADR-0021-release-from-a-manual-run-with-a-chosen-bump-and-written-notes.mdx)
+
+> Snapshot of the audit as it stands today. Edit in place; never record what changed.
+
+Runs **before each release**. Findings are reported as: what it is · where it is · how it would
+be exploited · the fix.
+
+## Package contents
+
+- [ ] `dependencies` and `peerDependencies` in `package.json` are empty.
+- [ ] `npm pack --dry-run` lists only `dist/nepali-number.{js,cjs,umd.js,iife.js,d.ts,d.cts}`,
+      `package.json`, `README.md`, `LICENSE`.
+- [ ] No `prepare`, `preinstall`, `install` or `postinstall` script in `package.json`.
+- [ ] `dist/` was built in CI from the tagged commit, not copied from a local machine.
+
+## Source
+
+- [ ] `grep -rnE "process|window|document|globalThis|Buffer|require\(|fetch\(|eval|Function\(" src --include='*.ts' --exclude='*.test.ts'`
+      finds nothing.
+- [ ] `grep -rn "console\." src --include='*.ts' --exclude='*.test.ts'` finds nothing.
+- [ ] Every regular expression added since the last release is listed and assessed in
+      the [threat model](./threat-model.mdx#regular-expressions-in-src), and the hostile-input
+      timings there are re-measured.
+
+## Dependencies and tooling
+
+- [ ] `bun.lock` changes since the last release are reviewed; any new package has an ADR.
+- [ ] No dev dependency runs an install script that is not understood.
+
+## CI and release
+
+- [ ] Workflows declare only the `permissions:` they need.
+- [ ] Every action is pinned to a commit SHA.
+- [ ] The `publish` job builds from the release tag and runs type-check, test and build before
+      `npm publish`; only it has `id-token: write`.
+- [ ] Only the `tag` job has `contents: write`, and it installs nothing and runs no project code.
+- [ ] `release.yml` starts only by hand, and every job runs only on `main` of
+      `nepal-dev-com/nepali-number-js`.
+- [ ] No input appears inside a `run:` line of `release.yml`.
+- [ ] Coverage is uploaded only on a push to `main`.
+- [ ] Secrets match the [secrets inventory](./secrets.mdx); nothing is echoed.
+
+## Account hygiene (owner)
+
+- [ ] npm account has two-factor authentication on for publishing.
+- [ ] No npm token exists for this package, and *Require two-factor authentication and disallow
+      tokens* is on.
+- [ ] The trusted publisher on npmjs.com still names `nepal-dev-com/nepali-number-js`,
+      `release.yml` and the environment `npm`, and nothing else.

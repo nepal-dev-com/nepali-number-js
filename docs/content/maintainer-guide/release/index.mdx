@@ -1,0 +1,24 @@
+---
+title: "Release"
+description: "How nepali-number versions are numbered, what CI checks on every push, and how a release reaches npm."
+---
+
+How versions are numbered, what CI checks, and how a release reaches npm.
+
+> **Living snapshots.** Edit in place so each file describes the process as it is right now. No
+> revision tables, no "previously X, now Y" — delete what is no longer true
+> ([ADR-0002](../adr/ADR-0002-living-design-documentation.mdx)).
+
+## Documents
+
+| Document | Answers |
+|---|---|
+| [Versioning](./versioning.mdx) | Is this change a patch, a minor or a major? |
+| [Releasing](./releasing.mdx) | What CI runs, how the owner starts a release with a chosen bump and written notes, and how that run publishes to npm |
+
+Agents and people never bump the version, tag, edit `CHANGELOG.md` or publish
+([`AGENTS.md`](https://github.com/nepal-dev-com/nepali-number-js/blob/main/AGENTS.md) §3). They
+propose a Conventional Commit message whose prefix matches the semver impact. The owner starts
+each release by hand, picks major, minor or patch, and writes its notes; the release workflow
+writes the version and the changelog
+([ADR-0021](../adr/ADR-0021-release-from-a-manual-run-with-a-chosen-bump-and-written-notes.mdx)).

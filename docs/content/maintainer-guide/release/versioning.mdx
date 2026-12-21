@@ -1,0 +1,53 @@
+---
+title: "Versioning"
+description: "Which nepali-number changes are a patch, a minor or a major under semantic versioning, and why a changed output string is breaking."
+---
+
+- **Status:** Current
+- **Last updated:** 2026-12-04
+- **Related ADRs:** [ADR-0008](../adr/ADR-0008-public-api-changes-ship-their-reference.mdx), [ADR-0020](../adr/ADR-0020-release-with-release-please-and-npm-trusted-publishing.mdx), [ADR-0021](../adr/ADR-0021-release-from-a-manual-run-with-a-chosen-bump-and-written-notes.mdx)
+
+> Snapshot of the policy as it stands today. Edit in place; never record what changed.
+
+`nepali-number` follows [Semantic Versioning 2.0.0](https://semver.org). The public API is
+**every export of the package root, its TypeScript signature, and the string or number it
+returns for each input**, plus the published shape (entry points, formats, global name).
+
+## Which bump?
+
+| Change | Bump | Commit prefix |
+|---|---|---|
+| Remove or rename an export or an option | **major** | `feat!:` |
+| Change a parameter, a default, or a return type | **major** | `feat!:` |
+| Change the output for an existing input — a word, spelling, spacing, sign, digit, rounding | **major**, unless the next row applies | `feat!:` |
+| Fix output that contradicts what the API reference documents | patch | `fix:` |
+| Change `exports`, `main`/`module`/`types`, the output formats or the global name | **major** | `feat!:` |
+| Drop support for a Node.js version CI tests | **major** | `feat!:` |
+| Add an export, an optional option, or an accepted input type | minor | `feat:` |
+| Start handling input that previously returned the safe default | minor | `feat:` |
+| Export an existing type (`FormatOptions`, …) | minor | `feat:` |
+| Faster or smaller, identical output | patch | `perf:` |
+| Docs, tests, CI, tooling, internal refactor with identical output | none | `docs:` `test:` `ci:` `chore:` `refactor:` |
+
+A breaking commit carries a `BREAKING CHANGE:` footer that says what consumers must change.
+
+**The owner picks the bump** when starting a release ([releasing](./releasing.mdx)): the highest
+bump in this table among the commits the release holds. The prefix says what a commit is and no
+longer decides the version, so a wrong prefix misleads that choice. It is checked when a pull
+request is merged, and the release's preview lists every commit before anything is published.
+
+## Why output changes are breaking
+
+Applications render these strings and compare them in snapshot tests. Changing
+`toNepaliWords(21)` from `"एक्काईस"` to another spelling breaks every snapshot that contains it,
+even if the new spelling is better. The exception is output that is wrong *by the package's
+own reference*: once the API reference documents a behaviour, code that disagrees with it is a bug.
+
+Entries in [limitations](../../user-guide/dev/api/limitations.mdx) are **documented current behaviour**, not
+bugs; changing them is a major unless the owner decides otherwise in the ADR.
+
+## Internal surface
+
+`src/constants.ts` exports (`NEPALI_WORDS`, `NEPALI_SCALES`, …) are **not** re-exported from the
+package root. Their shape may change in any release; only what the public functions return is
+covered by semver.

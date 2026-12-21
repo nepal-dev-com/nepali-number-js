@@ -1,0 +1,110 @@
+---
+title: "Threat model"
+description: "What could make nepali-number harmful to the applications that install it, the control for each threat, and the gaps still open."
+---
+
+- **Status:** Current
+- **Last updated:** 2026-12-04
+- **Related ADRs:** [ADR-0005](../adr/ADR-0005-security-as-a-standing-practice.mdx), [ADR-0009](../adr/ADR-0009-package-invariants.mdx), [ADR-0012](../adr/ADR-0012-read-every-number-once-exactly.mdx), [ADR-0019](../adr/ADR-0019-add-github-community-files-dependabot-and-codeql.mdx), [ADR-0020](../adr/ADR-0020-release-with-release-please-and-npm-trusted-publishing.mdx), [ADR-0021](../adr/ADR-0021-release-from-a-manual-run-with-a-chosen-bump-and-written-notes.mdx)
+
+> Snapshot of the package as it stands today. Edit in place; never record what changed.
+
+## What is worth protecting
+
+The package holds no data. What it has is **reach**: its code runs, with the host's privileges,
+inside every application, server, build and browser that installs it. The assets are:
+
+- **Integrity of the published tarball** — consumers run whatever is on npm.
+- **Availability of the host** — a function that hangs on input hangs the consumer's server.
+- **Correctness of output** — amounts in words appear on invoices and cheques.
+
+## Trust boundaries
+
+<Diagram src="/diagrams/nepali-number/trust-boundaries.html" title="Trust boundaries">
+
+```mermaid
+flowchart LR
+  subgraph Maintainer["Maintainer machine"]
+    SRC["Source + lockfile"]
+    DEV["Dev dependencies<br/>typescript · tsdown · @types/bun · del-cli"]
+  end
+  subgraph GH["GitHub"]
+    REPO["Repository"]
+    ACT["Actions<br/>checkout · setup-node · setup-bun · cache · codecov"]
+    SEC["Repository secrets"]
+  end
+  NPM["npm registry"]
+  subgraph Consumer["Consumer application"]
+    APP["App code"]
+    PKG["nepali-number<br/>(no dependencies)"]
+    USER["User input"]
+  end
+
+  SRC --> REPO
+  DEV -. runs at build .-> SRC
+  REPO --> ACT
+  SEC --> ACT
+  ACT -->|publish| NPM
+  NPM -->|install| PKG
+  USER --> APP --> PKG
+```
+
+</Diagram>
+
+## Threats and controls
+
+| Threat | How | Control today | Gap |
+|---|---|---|---|
+| Malicious runtime dependency | A dependency (or its dependency) is compromised | **No runtime dependencies** (§6.1); a new one needs an ADR | — |
+| Compromised dev dependency | A build tool runs code on maintainer or CI machines, or injects into `dist/` | Four dev dependencies, lockfile committed, `--frozen-lockfile` in CI. Dependabot proposes updates weekly, at least 7 days old; the owner reviews the lockfile diff and merges by hand. A major version, and any `tsdown` 0.x minor, needs its own ADR ([ADR-0019](../adr/ADR-0019-add-github-community-files-dependabot-and-codeql.mdx)) | `@types/bun` is `latest` in `package.json` (the lockfile fixes what is installed), and Dependabot ignores it. CI installs the Bun version in `.bun-version`. A compromised dev dependency would still run in the `plan` and `publish` jobs, and in `publish` before the publish step. It never runs in the `tag` job, which holds the token that can write to `main` |
+| Stolen publish credential | Someone publishes a malicious version | **No npm token exists.** npm accepts a publish only from `release.yml` in this repository, inside the GitHub environment `npm` (trusted publishing); each version carries provenance. Token publishing is disallowed on npmjs.com ([ADR-0020](../adr/ADR-0020-release-with-release-please-and-npm-trusted-publishing.mdx)) | The npm account itself: it stays protected by two-factor authentication |
+| Release from untested code | A version is published from a commit that fails the checks | The `plan` job runs type-check, test and build before anything is written, and the `publish` job runs them again on the tag before `npm publish`; a failure publishes nothing ([releasing](../release/releasing.mdx)) | The release commit starts no CI run. A failed `publish` leaves a tag and a GitHub release without an npm version |
+| Release started by the wrong person or from the wrong place | Someone runs the release workflow | Only people with write access can start it. Every job runs only on `main` of `nepal-dev-com/nepali-number-js`; npm accepts the publish only inside the `npm` environment ([ADR-0021](../adr/ADR-0021-release-from-a-manual-run-with-a-chosen-bump-and-written-notes.mdx)) | Nothing compares the chosen bump with the commits. A required reviewer on the `npm` environment is the owner's choice |
+| Script injection through the release form | The `notes` field is free text | Inputs reach the scripts through `env:` only; a test fails on an expression inside a `run:` line of `release.yml`. The notes are written to a file as data and cross between jobs as base64 | — |
+| Push to `main` by a workflow | The `tag` job commits the version and the changelog | `contents: write` on that job only. It checks out with credentials, installs nothing and runs no project code; a test fails if it does. The push is refused when `main` moved | `main` is not a protected branch |
+| Compromised GitHub Action | A third-party action is altered | Every action in every workflow is pinned to a commit SHA, and a test fails on one that is not. Dependabot proposes action updates weekly, and CodeQL scans the workflows | — |
+| Install-time execution | A lifecycle script runs on `npm install` | No `prepare` / `preinstall` / `install` / `postinstall` scripts | — |
+| Tarball contains extra files | Secrets or tooling published by accident | `files: ["dist"]`; `npm pack --dry-run` in the release checklist | — |
+| ReDoS | Crafted long input makes a regular expression backtrack | Numbers are read by a single-pass scanner with no regular expression ([ADR-0012](../adr/ADR-0012-read-every-number-once-exactly.mdx)); the four patterns left are linear (see below) | The suite runs each reader on 100 000-character hostile strings with a time bound; the figures below are measured by hand |
+| Unbounded work | Huge input makes a function run long or recurse deeply | Every export is linear in its input length; `toNepaliWords(1.7e308)` finishes in 0.1 ms | A caller that passes megabytes of digits gets megabytes of words back; capping input length stays the caller's choice |
+| Wrong amount in words | A table error produces a wrong word on an invoice | Tests assert exact strings for each word table ([ADR-0007](../adr/ADR-0007-tests-are-part-of-every-change.mdx)); amounts are rounded on their decimal digits, never as floats | A `number` argument has already been rounded by JavaScript ([limitations](../../user-guide/dev/api/limitations.mdx#a-number-argument-has-already-been-rounded-by-javascript)) |
+
+### Regular expressions in `src/`
+
+| Location | Pattern | Assessment |
+|---|---|---|
+| `words.ts` `splitWords` (the word parsers) | `/\s+/` in `split` | Linear |
+| `utils.ts` `normalize` | `/\s+/g`, `/,+/g`, `/\.+/g` | Linear: one quantifier each, nothing after it to backtrack into |
+
+Everything else walks the string by character code: `scanDecimal` and the digit mappers in
+`conversion/decimal.ts`, and the number finder in `text/`.
+
+### Measured on hostile input
+
+Node 24.21.0, Apple Silicon, against the built `dist/nepali-number.cjs`:
+
+| Call | 10 000 characters | 100 000 characters |
+|---|---|---|
+| `validateNepaliNumber("१".repeat(n) + "x")` | 0.6 ms | 1.8 ms |
+| `isValidNumber("9".repeat(n) + "x")` | 0.3 ms | 1.1 ms |
+| `parseNepaliNumber("1,".repeat(n / 2) + "x")` | 0.4 ms | 0.4 ms |
+| `addNepaliCommas("1".repeat(n))` | 2.0 ms | 3.0 ms |
+| `formatNepaliNumber("9".repeat(n))` | 0.7 ms | 4.1 ms |
+| `normalize`, `removeFormatting`, `parseNepaliWords` | under 1 ms | under 2 ms |
+| `findNumbers("1,".repeat(n / 2))` | 0.5 ms | 0.9 ms |
+| `sortNumbers` (`n / 10` values) | 0.5 ms | 2.5 ms |
+| `spellOutNumbers("9".repeat(n))` | 1.4 ms | 6.9 ms |
+| `toNepaliWords("9".repeat(n))` | 1.8 ms | 7.5 ms |
+
+Ten times the input costs at most ten times the time: no call is quadratic.
+
+**Depth.** No export recurses in proportion to its input. Above the largest scale the word
+functions loop over 19-digit groups, so `toNepaliWords` on 3 000 000 digits returns (about
+0.3 s) instead of exhausting the stack. The suite spells a 300 000-digit number in each word
+function.
+
+## Residual risk
+
+The gaps above are accepted as they stand. The release workflow cannot be run locally: a test
+checks its shape, the version and range logic is tested on fixtures, and each release starts with
+a preview run that writes nothing.
