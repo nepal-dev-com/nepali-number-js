@@ -15,7 +15,7 @@ description: "How a nepali-number release happens: what CI checks, how the owner
 
 ```mermaid
 flowchart LR
-  PR["Pull request<br/>Conventional Commit"] -->|runs| CI["CI workflow<br/>type-check · test · build<br/>Node 20 / 22 / 24"]
+  PR["Pull request<br/>Conventional Commit"] -->|runs| CI["CI workflow<br/>type-check · test · build<br/>Node 22 / 24 / 26"]
   PR -->|owner merges| M["main"]
   M -->|owner runs Release,<br/>preview on| PV["plan job, preview<br/>next version · commit list"]
   PV -->|owner writes the notes,<br/>runs again| PL["plan job<br/>type-check · test · build"]
@@ -48,7 +48,7 @@ keeps no credentials.
 
 | Job | Steps |
 |---|---|
-| `quality` (Node 20, 22, 24 on `ubuntu-24.04`) | Bun from `.bun-version` · `bun install --frozen-lockfile` · `bun run type-check` · `bun run test` · Codecov upload · `bun run build` |
+| `quality` (Node 22, 24, 26 on `ubuntu-24.04`) | Bun from `.bun-version` · `bun install --frozen-lockfile` · `bun run type-check` · `bun run test` · Codecov upload · `bun run build` |
 | `test-package` (after `quality`) | Build · `npm pack` · install the tarball into an empty project · load it with `require` and with `import`, and compare `toNepali(123)` and `toEnglish("१२३")` with their expected values |
 
 **Coverage is uploaded only on a push to `main` of this repository**, from the Node 24 job, with

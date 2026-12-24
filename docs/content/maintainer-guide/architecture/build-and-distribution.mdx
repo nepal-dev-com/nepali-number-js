@@ -11,7 +11,7 @@ description: "How tsdown builds nepali-number into ESM, CommonJS, UMD and IIFE f
 
 ## Context
 
-One TypeScript entry is built by **tsdown 0.15.12** (rolldown) into four JavaScript formats and
+One TypeScript entry is built by **tsdown 0.23.12** (rolldown) into four JavaScript formats and
 two declaration files. `package.json` points each kind of consumer at the right one.
 
 ## Build
@@ -26,6 +26,7 @@ two declaration files. `package.json` points each kind of consumer at the right 
 | `dts` | `true` | Emits `.d.ts` (ESM) and `.d.cts` (CJS) |
 | `minify` | `true` | All four formats are minified |
 | `platform` | `node` | Output uses no Node APIs (§6.2), so it still runs in browsers |
+| `fixedExtension` | `false` | The ESM build stays `nepali-number.js` and `.d.ts`, the names `package.json` points at; tsdown's default for `platform: "node"` is `.mjs` and `.d.mts` |
 | `shims` | `true` | Adds ESM/CJS interop shims only where the source needs them; this source needs none |
 | `clean` | `true` | `dist/` is emptied before each build |
 

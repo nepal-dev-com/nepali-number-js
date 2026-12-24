@@ -1,0 +1,115 @@
+---
+title: "ADR-0022 — Move to TypeScript 7 and tsdown 0.23, and build on Node.js 22, 24 and 26"
+description: "nepali-number is built with TypeScript 7.1.2 and tsdown 0.23.12; CI builds on Node.js 22, 24 and 26 and no longer on Node.js 20, and the files in dist keep their names."
+---
+
+- **Status:** Proposed
+- **Date:** 2026-12-24
+- **Deciders:** [@puncoz](https://github.com/puncoz)
+- **Approved by:** —
+- **Approved on:** —
+- **Supersedes:** in part, once approved: the Node.js versions in decision 4 of
+  [ADR-0020](./ADR-0020-release-with-release-please-and-npm-trusted-publishing.mdx) ("Node.js 20, 22
+  and 24 stay") and in decision 6 of
+  [ADR-0021](./ADR-0021-release-from-a-manual-run-with-a-chosen-bump-and-written-notes.mdx)
+  ("Node 20, 22 and 24"). Everything else in both stands.
+- **Superseded by:** —
+- **Semver impact:** **major**, by the rule "Drop support for a Node.js version CI tests" in
+  [versioning](../release/versioning.mdx). It goes out with 2.0.0, which is not yet published.
+  Nothing in `dist/` changes.
+- **Design documents:** [`../architecture/build-and-distribution.mdx`](../architecture/build-and-distribution.mdx),
+  [`../release/releasing.mdx`](../release/releasing.mdx), `user-guide/dev/getting-started.mdx`,
+  `user-guide/v2/getting-started.mdx`, `CONTRIBUTING.md`,
+  `docs/agent-skills/nepali-number-stack-and-map/SKILL.md`
+
+## Context
+
+Commit `e52c3d9` moved the development dependencies: TypeScript 5.9.3 to **7.1.2**, tsdown 0.15.12
+to **0.23.12**, del-cli 7 to **8.0.1**, and `@types/bun` from `latest` to `^1.5.0`. ADR-0019 asks
+for an ADR for a major version and for any tsdown 0.x minor. This is that ADR, written after the
+upgrade, when CI failed on it. Checked on 2026-12-24 against the installed tools:
+
+- **TypeScript 7.1.2 rejects the old `tsconfig.json`.** `baseUrl` is removed (`TS5102`) and a
+  `paths` target must be relative (`TS5090`). With those two fixed, every test file fails on
+  `bun:test`, `node:fs` and `Bun`: `@types` packages are no longer included unless `types` lists
+  them.
+- **tsdown 0.23.12 names the ESM files differently.** `fixedExtension` defaults to
+  `platform === 'node'`, so the build emits `nepali-number.mjs` and `nepali-number.d.mts`, while
+  `package.json` points at `nepali-number.js` and `nepali-number.d.ts`. An `import` of the packed
+  package would fail.
+- **tsdown 0.23.12 does not run on Node.js 20.** Its `engines` field is
+  `^22.18.0 || ^24.11.0 || >=26.0.0`. On Node.js 20.20.2 the build stops at
+  `Failed to import module "unrun"`, and with the config file out of the way at
+  `Promise.withResolvers is not a function`. CI's Node.js 20 job cannot build.
+- Type-check and build pass on Node.js 22.24.0, 24.21.0 and 26.15.1.
+- The built package still loads with `require` and with `import` on Node.js 20.20.2. CI no longer
+  checks that.
+
+## Decision
+
+1. **TypeScript 7.1.2 and tsdown 0.23.12 are the installed versions**, with del-cli 8.0.1 and
+   `@types/bun` `^1.5.0`, as `e52c3d9` set them.
+2. **`tsconfig.json` follows TypeScript 7.** `baseUrl` is removed, the alias is
+   `"@/*": ["./src/*"]`, and `"types": ["bun"]` is listed. The alias means what it meant before.
+3. **`tsdown.config.ts` sets `fixedExtension: false`.** `dist/` holds the same six files as before:
+   `nepali-number.js`, `.d.ts`, `.cjs`, `.d.cts`, `.umd.js`, `.iife.js`. `package.json` is unchanged.
+4. **CI's `quality` job builds on Node.js 22, 24 and 26.** Node.js 20 leaves the matrix.
+   `test-package` and the release workflow stay on Node.js 24.
+
+## Options considered
+
+| Option | Pros | Cons | Verdict |
+|---|---|---|---|
+| A — Build on Node.js 22, 24 and 26 | Every job runs the tools on a Node.js version they support; the newest Node.js is covered | Node.js 20 is no longer tested; a major by the versioning rule | **Chosen** by the owner on 2026-12-24 |
+| B — Keep 20, 22 and 24 and run the build under Bun (`bun --bun tsdown`) | Matrix unchanged; `dist/` is byte-identical to the Node.js build | The build no longer runs on Node.js in any job, so the matrix varies only the type-check | Rejected |
+| C — Go back to tsdown 0.15 | Node.js 20 keeps building | Stays on an old pre-1.0 bundler; Dependabot proposes the upgrade again | Rejected |
+| D — Rename the published ESM files to `.mjs` and `.d.mts` | Follows tsdown's default | Changes the published shape for no gain to consumers | Rejected |
+
+## Consequences
+
+**Positive**
+
+- `bun run type-check`, `bun run test` and `bun run build` pass on the upgraded tools.
+- CI covers Node.js 26.
+
+**Negative / accepted trade-offs**
+
+- Nothing in CI runs on Node.js 20. A regression there would not be caught.
+- Building this repository needs Node.js 22.18 or later, or Bun.
+
+**For consumers**
+
+- Nothing in the package changes: same files, same `exports`, same output. Node.js 20 is no longer
+  a version CI tests, which is why this counts as a major and ships with 2.0.0.
+
+## Package invariants
+
+None is departed from. The published shape (§6, ADR-0009) is kept by decision 3. No runtime
+dependency is added.
+
+## Security considerations
+
+No dependency is added; four development dependencies move to newer versions, already in
+`bun.lock`. No regular expression, input parsing, permission, token or action changes. The CI
+matrix runs the same pinned actions on a different set of Node.js versions.
+
+## Implementation notes
+
+- [ ] `tsconfig.json`: remove `baseUrl`, `"@/*": ["./src/*"]`, `"types": ["bun"]`.
+- [ ] `tsdown.config.ts`: `fixedExtension: false`.
+- [ ] `.github/workflows/ci.yml`: `node-version: [22, 24, 26]`.
+- [ ] Test: `src/workflows.test.ts` checks the matrix.
+- [ ] `bun run type-check`, `bun run test` and `bun run build` pass.
+- [ ] Packed tarball installed into an empty project and loaded with `require` and `import`.
+- [ ] On approval: set the status here and in the index, and fill *Superseded by* in ADR-0020 and
+      ADR-0021.
+
+## Docs to update on implementation
+
+- [ ] `maintainer-guide/architecture/build-and-distribution.mdx` — tsdown version, `fixedExtension`
+- [ ] `maintainer-guide/release/releasing.mdx` and the `release-flow` diagram — the Node.js versions
+- [ ] `user-guide/dev/getting-started.mdx`, `user-guide/v2/getting-started.mdx` — the Node.js versions
+- [ ] `CONTRIBUTING.md` — the Node.js versions
+- [ ] `docs/agent-skills/nepali-number-stack-and-map/SKILL.md` — TypeScript, tsdown and Node.js versions
+- [ ] `maintainer-guide/adr/index.mdx` — index row + status
+- [ ] Proposed commit message: `ci!: build on Node.js 22, 24 and 26 with TypeScript 7 and tsdown 0.23`

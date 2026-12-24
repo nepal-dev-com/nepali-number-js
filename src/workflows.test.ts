@@ -11,7 +11,7 @@ import {
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 
-// How the workflows test, build and release is decided in ADR-0019, ADR-0020 and ADR-0021.
+// How the workflows test, build and release is decided in ADR-0019, ADR-0020, ADR-0021 and ADR-0022.
 const WORKFLOWS_DIR = ".github/workflows"
 const PUBLISHING_WORKFLOW = "release.yml"
 const WRITING_JOB = "tag"
@@ -235,6 +235,15 @@ const coverageStep = (condition: string): string =>
 describe("the GitHub workflows and the release files (ADR-0019, ADR-0020, ADR-0021)", () => {
   test("the repository passes every check", () => {
     expect(checkWorkflows(repositoryRoot)).toEqual([])
+  })
+
+  test("CI builds on Node.js 22, 24 and 26 (ADR-0022)", () => {
+    const workflow = parse(readFileSync(ci(repositoryRoot), "utf8"), Bun.YAML.parse)
+    const quality = isRecord(workflow) ? namedJobsOf(workflow).find(([name]) => name === "quality")?.[1] : undefined
+    const strategy = quality?.["strategy"]
+    const matrix = isRecord(strategy) ? strategy["matrix"] : undefined
+
+    expect(isRecord(matrix) ? matrix["node-version"] : undefined).toEqual([22, 24, 26])
   })
 
   test("a valid fixture passes", () => {
