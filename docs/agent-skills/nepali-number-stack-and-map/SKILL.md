@@ -31,9 +31,9 @@ What is installed **today** (verified from `package.json`, the lockfile and the 
 
 | Concern | In the repo |
 |---|---|
-| Language | TypeScript **5.9.3**, `strict` plus `noUncheckedIndexedAccess`, `noUnusedLocals`, `noUnusedParameters`, `noPropertyAccessFromIndexSignature`, `noImplicitOverride`, `isolatedDeclarations`; `@/*` → `src/*`; `include` is `src` and `tsdown.config.ts` only (ADR-0010) |
+| Language | TypeScript **7.1.2**, `strict` plus `noUncheckedIndexedAccess`, `noUnusedLocals`, `noUnusedParameters`, `noPropertyAccessFromIndexSignature`, `noImplicitOverride`, `isolatedDeclarations`; `@/*` → `src/*`; `include` is `src` and `tsdown.config.ts` only (ADR-0010) |
 | Module system | `"type": "module"`; `module: "Preserve"`, `moduleResolution: "bundler"`, `verbatimModuleSyntax` |
-| Bundler | **tsdown 0.15.12** (rolldown), `tsdown.config.ts`: entry `src/nepali-number.ts`, formats ESM + CJS + IIFE + UMD, minified, `.d.ts` + `.d.cts`, global name `nepaliNumber` |
+| Bundler | **tsdown 0.23.12** (rolldown), `tsdown.config.ts`: entry `src/nepali-number.ts`, formats ESM + CJS + IIFE + UMD, minified, `.d.ts` + `.d.cts`, global name `nepaliNumber` |
 | Testing | `bun test` with coverage always on and the test root set to `src` (`bunfig.toml`, text + lcov to `coverage/`); tests beside the code as `*.test.ts` |
 | Runtime dependencies | **None**, and none may be added (§6) |
 | Dev dependencies | `typescript`, `tsdown`, `@types/bun`, `del-cli` |

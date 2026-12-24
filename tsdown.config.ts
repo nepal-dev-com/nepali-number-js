@@ -4,6 +4,7 @@ const tsDownConfig: UserConfig = defineConfig({
   entry: ["./src/nepali-number.ts"],
   outDir: "./dist",
   platform: "node",
+  fixedExtension: false,
   dts: true,
   shims: true,
   format: ["esm", "cjs", "iife", "umd"],
