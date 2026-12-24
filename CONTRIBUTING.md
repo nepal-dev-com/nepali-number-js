@@ -113,7 +113,7 @@ The rest is in [`AGENTS.md`](AGENTS.md) §6 and §7, and in
   `feat!:`, `docs:`, `test:`, `chore:`. The prefix says what the change is, and the maintainer
   picks the next version number from it
   ([versioning](https://docs.nepal-dev.com/nepali-number/maintainer-guide/release/versioning)).
-- GitHub Actions runs the three checks on Node.js 20, 22 and 24, packs and installs the package as
+- GitHub Actions runs the three checks on Node.js 22, 24 and 26, packs and installs the package as
   a smoke test, and scans the code with CodeQL. The checks must pass before a merge.
 - **Dependency updates come from Dependabot**, once a week. Please don't send version bumps by hand.
 - The maintainer merges, and starts each release by hand: the release workflow writes the

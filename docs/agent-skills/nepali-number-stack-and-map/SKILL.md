@@ -21,7 +21,7 @@ Part of this repository's working agreement (ADR-0011): as binding as `AGENTS.md
 (conversion, formatting, words, currency, fractions, units, text, utils), with their input, option
 and result types (`NumericInput`, `FormatOptions`, `CurrencyOptions`, `NumberSystem` and the rest
 of `src/*/types.ts`). Every export that reads a number goes through one exact decimal reader,
-`parseDecimal` in `src/conversion/decimal.ts` (ADR-0012). 342 tests pass: 13 of them check this working agreement (`src/agent-docs.test.ts`), 11 the files for GitHub (`src/community-files.test.ts`), 22 the workflows (`src/workflows.test.ts`) and 22 the release's version and changelog (`src/release-plan.test.ts`); `bun run type-check`
+`parseDecimal` in `src/conversion/decimal.ts` (ADR-0012). 343 tests pass: 13 of them check this working agreement (`src/agent-docs.test.ts`), 11 the files for GitHub (`src/community-files.test.ts`), 23 the workflows (`src/workflows.test.ts`) and 22 the release's version and changelog (`src/release-plan.test.ts`); `bun run type-check`
 and `bun run build` are clean. Every function and line is covered. The minified ESM build is
 about 22.1 kB (7.5 kB gzipped).
 
@@ -31,14 +31,14 @@ What is installed **today** (verified from `package.json`, the lockfile and the 
 
 | Concern | In the repo |
 |---|---|
-| Language | TypeScript **5.9.3**, `strict` plus `noUncheckedIndexedAccess`, `noUnusedLocals`, `noUnusedParameters`, `noPropertyAccessFromIndexSignature`, `noImplicitOverride`, `isolatedDeclarations`; `@/*` → `src/*`; `include` is `src` and `tsdown.config.ts` only (ADR-0010) |
+| Language | TypeScript **7.1.2**, `strict` plus `noUncheckedIndexedAccess`, `noUnusedLocals`, `noUnusedParameters`, `noPropertyAccessFromIndexSignature`, `noImplicitOverride`, `isolatedDeclarations`; `@/*` → `src/*`; `include` is `src` and `tsdown.config.ts` only (ADR-0010) |
 | Module system | `"type": "module"`; `module: "Preserve"`, `moduleResolution: "bundler"`, `verbatimModuleSyntax` |
-| Bundler | **tsdown 0.15.12** (rolldown), `tsdown.config.ts`: entry `src/nepali-number.ts`, formats ESM + CJS + IIFE + UMD, minified, `.d.ts` + `.d.cts`, global name `nepaliNumber` |
+| Bundler | **tsdown 0.23.12** (rolldown), `tsdown.config.ts`: entry `src/nepali-number.ts`, formats ESM + CJS + IIFE + UMD, minified, `.d.ts` + `.d.cts`, global name `nepaliNumber` |
 | Testing | `bun test` with coverage always on and the test root set to `src` (`bunfig.toml`, text + lcov to `coverage/`); tests beside the code as `*.test.ts` |
 | Runtime dependencies | **None**, and none may be added (§6) |
 | Dev dependencies | `typescript`, `tsdown`, `@types/bun`, `del-cli` |
 | Package manager | Bun **1.4.4**, locally and in CI, from `.bun-version`; it moves by hand with `@types/bun`. `bun.lock` is committed |
-| CI | `.github/workflows/ci.yml`, on pull requests to `main` and pushes to `main`: type-check, test, build on Node 20 / 22 / 24; pack, install, `require` and `import` smoke test. Coverage goes to Codecov only on a push to `main` of `nepal-dev-com/nepali-number-js` (ADR-0021). Every action in every workflow is pinned to a commit SHA |
+| CI | `.github/workflows/ci.yml`, on pull requests to `main` and pushes to `main`: type-check, test, build on Node 22 / 24 / 26; pack, install, `require` and `import` smoke test. Coverage goes to Codecov only on a push to `main` of `nepal-dev-com/nepali-number-js` (ADR-0021). Every action in every workflow is pinned to a commit SHA |
 | Release | `.github/workflows/release.yml`, started by hand on `main` with a bump (`patch`, `minor`, `major`), the release notes and a `preview` switch (ADR-0021). `plan` works out the version and the changelog with `.github/scripts/release-plan.ts` and runs the checks; `tag` commits the version and `CHANGELOG.md`, tags and creates the GitHub release; `publish` checks, builds and publishes to npm by trusted publishing, with no token (ADR-0020) — see [`maintainer-guide/release/releasing.mdx`](../../../docs/docs.nepal-dev.com/content/nepali-number/maintainer-guide/release/releasing.mdx) |
 | Code scanning | `.github/workflows/codeql.yml`: CodeQL on the TypeScript and the workflows, on pull requests and pushes to `main` and weekly; actions pinned to commit SHAs (ADR-0019) |
 | Dependency updates | `.github/dependabot.yml`: weekly, grouped, 7-day cooldown, for the dev dependencies and the actions. Minor and patch are approved as a class; a major version, and any `tsdown` 0.x minor, needs its own ADR (ADR-0019) |
